@@ -10,6 +10,7 @@
 /* 版面：輸入列 → 人生路線 → 固定牌 → 流動牌；顏色取自偉特牌的藍、黃、紅 */
 :root{color-scheme:dark;--bg:#111729;--panel:#1a2238;--ink:#eef0f6;--muted:#a3abc0;--line:#323c58;--gold:#f0cc45;--red:#e0716b;
   --display:"Noto Serif TC","Songti TC","PMingLiU",serif;--body:system-ui,"PingFang TC","Microsoft JhengHei",sans-serif}
+:root.light{color-scheme:light;--bg:#e9edf1;--panel:#fbfcfd;--ink:#1c2438;--muted:#596279;--line:#cbd2de;--red:#a83232}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 var(--body)}
 [hidden]{display:none!important}
@@ -35,6 +36,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-o
   <h1>塔羅靈數</h1>
   <div class="inputs">
     <label for="birth">出生年月日<input type="date" id="birth" min="1900-01-01" max="2099-12-31" autocomplete="off"></label>
+    <button type="button" id="mode">淺色模式</button>
   </div>
 </header>
 <p class="note" id="note" role="status"></p>
@@ -265,6 +267,17 @@ function setToday(){
 $("birth").addEventListener("input",restart);
 $("query").addEventListener("input",restart);
 $("today").addEventListener("click",setToday);
+// 深色／淺色切換，預設深色，記在這台裝置的瀏覽器
+function setMode(light){
+  document.documentElement.classList.toggle("light",light);
+  $("mode").textContent=light?"深色模式":"淺色模式";
+}
+try{setMode(localStorage.getItem("tarot-mode")==="light")}catch(e){}
+$("mode").addEventListener("click",()=>{
+  const light=!document.documentElement.classList.contains("light");
+  setMode(light);
+  try{localStorage.setItem("tarot-mode",light?"light":"dark")}catch(e){}
+});
 // 頁尾連點 3 下：顯示／收起完整算式（兩下間隔超過 1.5 秒重新計數）
 let taps=0,lastTap=0;
 $("seal").addEventListener("click",()=>{
