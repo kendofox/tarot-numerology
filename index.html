@@ -26,7 +26,13 @@ h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
 header{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:flex-end;justify-content:space-between;border-bottom:3px solid var(--gold);padding-bottom:16px}
 h1{font-size:34px;font-weight:900;letter-spacing:.08em}
 .inputs{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
-.inputs label{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:4px}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:13px;color:var(--muted)}
+.date{display:flex;gap:6px}
+.date input[type=text]{width:10.5em;font-variant-numeric:tabular-nums}
+.pick{position:relative;width:42px;height:42px;display:grid;place-items:center;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.pick input{position:absolute;inset:0;width:100%;height:100%;padding:0;opacity:0;cursor:pointer}
+.pick:focus-within{outline:3px solid var(--gold);outline-offset:1px}
 input,button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;height:42px}
 button{cursor:pointer}
 input:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
@@ -35,7 +41,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-o
 <header>
   <h1>塔羅靈數</h1>
   <div class="inputs">
-    <label for="birth">出生年月日<input type="date" id="birth" min="1900-01-01" max="2099-12-31" autocomplete="off"></label>
+    <div class="field"><label for="birth">出生年月日</label><span class="date"><input type="text" id="birth" inputmode="numeric" maxlength="14" placeholder="例 19900101" autocomplete="off"><span class="pick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><input type="date" id="birth-pick" min="1900-01-01" max="2099-12-31" aria-label="用月曆選出生年月日"></span></span></div>
     <button type="button" id="mode">淺色模式</button>
   </div>
 </header>
@@ -83,7 +89,7 @@ footer{margin-top:40px;text-align:right;color:var(--muted)}
   <section>
     <h2>運勢查詢</h2>
     <div class="inputs">
-      <label for="query">要查的日期<input type="date" id="query" min="1900-01-01" max="2099-12-31" autocomplete="off"></label>
+      <div class="field"><label for="query">要查的日期</label><span class="date"><input type="text" id="query" inputmode="numeric" maxlength="14" placeholder="例 19900101" autocomplete="off"><span class="pick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><input type="date" id="query-pick" min="1900-01-01" max="2099-12-31" aria-label="用月曆選要查的日期"></span></span></div>
       <button type="button" id="today">帶入今天</button>
     </div>
     <p class="note" id="qnote" role="status"></p>
@@ -183,11 +189,23 @@ function shift(q,unit,n,anchor){
 
 const $=id=>document.getElementById(id);
 const src=n=>`cards/${String(n===22?0:n).padStart(2,"0")}.jpg`;
+// 日期可打 19900101、1990/1/1、1990-1-1，全形數字也可以
+function read(s){
+  const t=s.trim().replace(/[０-９／－．]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0));
+  const m=/^(\d{4})(\d{2})(\d{2})$/.exec(t)||/^(\d{4})\s*[\/\-.\s]\s*(\d{1,2})\s*[\/\-.\s]\s*(\d{1,2})$/.exec(t);
+  return m?{y:+m[1],m:+m[2],d:+m[3]}:null;
+}
 function parse(s){
-  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-  if(!m)return null;
-  const d={y:+m[1],m:+m[2],d:+m[3]};
-  return d.y>=1900&&d.y<=2099?d:null;
+  const d=read(s);
+  return d&&d.y>=1900&&d.y<=2099&&d.m>=1&&d.m<=12&&d.d>=1&&d.d<=daysIn(d.y,d.m)?d:null;
+}
+// 打到一半不提示；done＝離開欄位或按 Enter
+function hint(s,name,done){
+  if(parse(s))return "";
+  const d=read(s);
+  if(d&&(d.y<1900||d.y>2099))return `${name}請填 1900～2099 年`;
+  if(d)return "沒有這一天，請檢查日期";
+  return done&&s.trim()?"請打西元年月日 8 個數字，例如 19900101":"";
 }
 function tile(title,card,about,o={}){
   const tags=[];
@@ -207,8 +225,7 @@ const fmt=d=>`${d.y}/${String(d.m).padStart(2,"0")}/${String(d.d).padStart(2,"0"
 function render(){
   const b=parse($("birth").value);
   $("result").hidden=!b;
-  // 年份打到一半不提示
-  $("note").textContent=!b&&+$("birth").value.slice(0,4)>=1000?"生日請填 1900～2099 年":"";
+  $("note").textContent=hint($("birth").value,"生日",false);
   if(!b)return;
   const f=fixedCards(b);
   const step=(c,rev)=>`<span class="${rev?"rev":""}">${c.value} ${NAMES[c.value]}${rev?"（逆）":""}</span>`;
@@ -224,7 +241,7 @@ function render(){
 function renderFortune(b){
   const q=parse($("query").value),early=q&&key(q)<key(b);
   $("fortune").hidden=!q||early;
-  $("qnote").textContent=early?"這天早於生日，請改日期。":"";
+  $("qnote").textContent=early?"這天早於生日，請改日期。":hint($("query").value,"查詢日期",false);
   if(!q||early)return;
   $("flow").innerHTML=trio(b,q);
   $("compare").hidden=!compare;
@@ -261,11 +278,22 @@ for(const btn of document.querySelectorAll(".step button"))btn.addEventListener(
 });
 function setToday(){
   const t=new Date(),p=n=>String(n).padStart(2,"0");
-  $("query").value=`${t.getFullYear()}-${p(t.getMonth()+1)}-${p(t.getDate())}`;
+  $("query").value=`${t.getFullYear()}/${p(t.getMonth()+1)}/${p(t.getDate())}`;
   restart();
 }
-$("birth").addEventListener("input",restart);
-$("query").addEventListener("input",restart);
+for(const [id,note,name] of [["birth","note","生日"],["query","qnote","查詢日期"]]){
+  const box=$(id),pick=$(id+"-pick");
+  box.addEventListener("input",restart);
+  box.addEventListener("change",()=>{
+    const d=parse(box.value);
+    if(d)box.value=fmt(d);
+    else if(hint(box.value,name,true))$(note).textContent=hint(box.value,name,true);
+  });
+  // 月曆按鈕：選好的日期填回文字欄
+  pick.addEventListener("pointerdown",()=>{const d=parse(box.value);pick.value=d?fmt(d).replace(/\//g,"-"):""});
+  pick.addEventListener("click",()=>{try{pick.showPicker()}catch(e){}});
+  pick.addEventListener("change",()=>{if(pick.value){box.value=pick.value.replace(/-/g,"/");restart()}});
+}
 $("today").addEventListener("click",setToday);
 // 深色／淺色切換，預設深色，記在這台裝置的瀏覽器
 function setMode(light){
