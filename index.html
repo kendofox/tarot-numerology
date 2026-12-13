@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>塔羅靈數</title>
+<meta name="claude:search" content="塔羅靈數計算頁。輸入生日與查詢日期，算出日主、內外在考驗、人生課題，以及流年、流月、流日對應的大阿爾克那牌，每張附算式。使用韋特塔羅牌圖。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&display=swap">
+<style>
+/* 版面：輸入列 → 人生路線 → 固定牌 → 流動牌；顏色取自偉特牌的藍、黃、紅 */
+:root{--bg:#e9edf1;--panel:#fbfcfd;--ink:#1c2438;--muted:#596279;--line:#cbd2de;--gold:#f0cc45;--red:#a83232;
+  --display:"Noto Serif TC","Songti TC","PMingLiU",serif;--body:system-ui,"PingFang TC","Microsoft JhengHei",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#111729;--panel:#1a2238;--ink:#eef0f6;--muted:#a3abc0;--line:#323c58;--red:#e0716b}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#111729;--panel:#1a2238;--ink:#eef0f6;--muted:#a3abc0;--line:#323c58;--red:#e0716b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 var(--body)}
+[hidden]{display:none!important}
+main{max-width:980px;margin:0 auto;padding:24px 16px 40px}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:flex-end;justify-content:space-between;border-bottom:3px solid var(--gold);padding-bottom:16px}
+h1{font-size:34px;font-weight:900;letter-spacing:.08em}
+.inputs{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.inputs label{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:4px}
+input,button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;height:42px}
+button{cursor:pointer}
+input:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.note{color:var(--muted);font-size:13px;margin:8px 0 0;min-height:1.65em}
+</style>
+<header>
+  <h1>塔羅靈數</h1>
+  <div class="inputs">
+    <label for="birth">出生年月日<input type="date" id="birth" min="1900-01-01" max="2099-12-31" autocomplete="off"></label>
+  </div>
+</header>
+<p class="note" id="note" role="status"></p>
+
+<style>
+#path{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:8px 0 0;font-family:var(--display);font-size:18px;font-weight:600}
+#path .arrow{color:var(--muted)}
+#path .rev{color:var(--red)}
+section{margin-top:32px}
+h2{font-size:22px;margin-bottom:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(164px,1fr));gap:12px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
+.tile.active{border:3px solid var(--gold);padding:10px}
+.tile h3{font-size:16px}
+.tile img{width:100%;max-width:150px;aspect-ratio:360/620;object-fit:contain}
+.tile img.rev{transform:rotate(180deg)}
+.name{font-family:var(--display);font-size:20px;font-weight:900}
+.tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;min-height:24px}
+.tag{font-size:12px;border-radius:99px;padding:1px 10px;border:1px solid var(--line)}
+.tag.red{border-color:var(--red);color:var(--red)}
+.tag.gold{background:var(--gold);border-color:var(--gold);color:#1c2438}
+.calc{display:none;width:100%;border-top:1px dashed var(--line);padding-top:8px;font-size:13px;font-variant-numeric:tabular-nums}
+.full .calc{display:block}
+.formula{font-weight:600;margin-bottom:2px}
+.about{font-size:13px;color:var(--muted)}
+.range{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.steps{margin-top:14px;display:grid;grid-template-columns:repeat(3,minmax(0,140px));gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.step{display:grid;grid-template-columns:1fr 1fr;gap:4px;text-align:center}
+.step output{grid-column:1/-1;font-family:var(--display);font-weight:600;font-size:17px;font-variant-numeric:tabular-nums}
+.step button{font-size:22px;line-height:1;padding:0;touch-action:manipulation}
+button:disabled{opacity:.3;cursor:default}
+h3.group{font-size:17px;margin:6px 0 10px}
+footer{margin-top:40px;text-align:right;color:var(--muted)}
+#seal{font-family:var(--display);color:inherit;background:none;border:0;padding:0;cursor:default;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+</style>
+<div id="result" hidden>
+  <div id="path" aria-label="人生路線"></div>
+
+  <section>
+    <h2>固定牌</h2>
+    <div class="cards" id="fixed"></div>
+  </section>
+
+  <section>
+    <h2>運勢查詢</h2>
+    <div class="inputs">
+      <label for="query">要查的日期<input type="date" id="query" min="1900-01-01" max="2099-12-31" autocomplete="off"></label>
+      <button type="button" id="today">帶入今天</button>
+    </div>
+    <p class="note" id="qnote" role="status"></p>
+    <div id="fortune" hidden>
+      <div class="cards" id="flow"></div>
+      <div class="steps">
+        <div class="step" role="group" aria-label="切換年">
+          <output id="out-y"></output>
+          <button type="button" data-unit="y" data-n="-1" aria-label="前一年">‹</button>
+          <button type="button" data-unit="y" data-n="1" aria-label="後一年">›</button>
+        </div>
+        <div class="step" role="group" aria-label="切換月">
+          <output id="out-m"></output>
+          <button type="button" data-unit="m" data-n="-1" aria-label="前一月">‹</button>
+          <button type="button" data-unit="m" data-n="1" aria-label="後一月">›</button>
+        </div>
+        <div class="step" role="group" aria-label="切換日">
+          <output id="out-d"></output>
+          <button type="button" data-unit="d" data-n="-1" aria-label="前一日">‹</button>
+          <button type="button" data-unit="d" data-n="1" aria-label="後一日">›</button>
+        </div>
+      </div>
+      <div id="compare" hidden>
+        <h3 class="group" id="ctitle"></h3>
+        <div class="cards" id="cflow"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<footer><button type="button" id="seal">狐狸屋謹製</button></footer>
+</main>
+
+<script>
+/* calc-start */
+const NAMES=["","魔術師","女祭司","女皇","皇帝","教皇","戀人","戰車","力量","隱者","命運之輪","正義","吊人","死神","節制","惡魔","高塔","星星","月亮","太陽","審判","世界","愚者"];
+const digits=n=>String(n).split("").map(Number);
+const digitSum=n=>digits(n).reduce((a,b)=>a+b,0);
+// 超過 22 就一直減 22（剛好整除 = 22 愚者）
+function minus(n){let v=n,t="";while(v>22){v-=22;t+="－22"}return{value:v,text:t?`${n}${t}＝${v}`:""}}
+// 直加後橫加
+function across(parts){
+  const total=parts.reduce((a,b)=>a+b,0),s=digitSum(total),r=minus(s);
+  const lines=[`直加 ${parts.join("＋")}＝${total}`,`橫加 ${digits(total).join("＋")}＝${s}`];
+  if(r.text)lines.push(r.text);
+  return{value:r.value,lines};
+}
+// 直加後超過 22 才減，不橫加
+function plain(parts){
+  const total=parts.reduce((a,b)=>a+b,0),r=minus(total);
+  const lines=[`${parts.join("＋")}＝${total}`];
+  if(r.text)lines.push(r.text);
+  return{value:r.value,lines};
+}
+function fixedCards(b){
+  const core=minus(b.d);
+  return{
+    core:{value:core.value,formula:b.d>22?"出生日－22":"22 以內直接用出生日",lines:[core.text||`出生日＝${b.d}`]},
+    layer2:b.d>=23?{value:digitSum(b.d),formula:"出生日兩位數相加",lines:[`${digits(b.d).join("＋")}＝${digitSum(b.d)}`]}:null,
+    inner:{...plain([b.m,b.d]),formula:"生月＋生日，超過 22 減 22（不橫加）"},
+    outer:{...across([b.y,b.d]),formula:"生年＋生日直加 → 橫加，超過 22 減 22"},
+    life:{...across([b.y,b.m,b.d]),formula:"生年＋生月＋生日直加 → 橫加，超過 22 減 22"}
+  };
+}
+const isLeap=y=>y%4===0&&(y%100!==0||y%400===0);
+const key=d=>d.y*10000+d.m*100+d.d;
+// 2/29 生的人，平年從 3/1 換年
+const birthdayIn=(b,y)=>b.m===2&&b.d===29&&!isLeap(y)?{y,m:3,d:1}:{y,m:b.m,d:b.d};
+const yearCard=(b,y)=>({...across([y,b.m,b.d]),year:y,formula:"年份＋生月＋生日直加 → 橫加，超過 22 減 22"});
+const dayBefore=d=>{const t=new Date(Date.UTC(d.y,d.m-1,d.d)-864e5);return{y:t.getUTCFullYear(),m:t.getUTCMonth()+1,d:t.getUTCDate()}};
+// 流年有效期間：該年生日起，到下一個生日前一天
+const yearRange=(b,y)=>[birthdayIn(b,y),dayBefore(birthdayIn(b,y+1))];
+function flowCards(b,q){
+  const bk=key(birthdayIn(b,q.y));
+  const year=yearCard(b,key(q)>=bk?q.y:q.y-1);
+  const month=(yn,label,active)=>{
+    const c=plain([yn.value,q.m]);
+    return{value:c.value,formula:"流年數＋月份，超過 22 減 22",lines:[`流年 ${yn.value}＋${q.m} 月＝${yn.value+q.m}`,...c.lines.slice(1)],label,active};
+  };
+  // 生日落在查詢月份的中間時，流月有兩個
+  const split=q.y>b.y&&bk>key({y:q.y,m:q.m,d:1})&&bk<=key({y:q.y,m:q.m,d:31});
+  const months=split
+    ?[month(yearCard(b,q.y-1),"生日前",key(q)<bk),month(yearCard(b,q.y),"生日起",key(q)>=bk)]
+    :[month(year,"",true)];
+  const m=months.find(x=>x.active),c=plain([m.value,q.d]);
+  const day={value:c.value,formula:"流月數＋日期，超過 22 減 22",lines:[`流月 ${m.value}＋${q.d} 日＝${m.value+q.d}`,...c.lines.slice(1)]};
+  return{year,months,split,day};
+}
+const daysIn=(y,m)=>new Date(Date.UTC(y,m,0)).getUTCDate();
+// 前後切換；切年、月時沿用原本選的「日」，該月沒有那天就停在月底
+function shift(q,unit,n,anchor){
+  if(unit==="d"){const t=new Date(Date.UTC(q.y,q.m-1,q.d+n));return{y:t.getUTCFullYear(),m:t.getUTCMonth()+1,d:t.getUTCDate()}}
+  const i=q.y*12+q.m-1+(unit==="y"?12:1)*n,y=Math.floor(i/12),m=i%12+1;
+  return{y,m,d:Math.min(anchor,daysIn(y,m))};
+}
+/* calc-end */
+
+const $=id=>document.getElementById(id);
+const src=n=>`cards/${String(n===22?0:n).padStart(2,"0")}.jpg`;
+function parse(s){
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if(!m)return null;
+  const d={y:+m[1],m:+m[2],d:+m[3]};
+  return d.y>=1900&&d.y<=2099?d:null;
+}
+function tile(title,card,about,o={}){
+  const tags=[];
+  if(o.rev)tags.push('<span class="tag red">逆位</span>');
+  if(o.neg)tags.push('<span class="tag red">自我否定</span>');
+  if(o.now)tags.push('<span class="tag gold">當日適用</span>');
+  return `<article class="tile${o.now?" active":""}">
+    <h3>${title}</h3>
+    <img src="${src(card.value)}" alt="${NAMES[card.value]}${o.rev?"（逆位）":""}"${o.rev?' class="rev"':""}>
+    <div class="name">${card.value} ${NAMES[card.value]}</div>
+    <div class="tags">${tags.join("")}</div>
+    <div class="${o.range?"range":"about"}">${about}</div>
+    <div class="calc"><div class="formula">公式：${card.formula}</div>${card.lines.join("<br>")}</div>
+  </article>`;
+}
+const fmt=d=>`${d.y}/${String(d.m).padStart(2,"0")}/${String(d.d).padStart(2,"0")}`;
+function render(){
+  const b=parse($("birth").value);
+  $("result").hidden=!b;
+  // 年份打到一半不提示
+  $("note").textContent=!b&&+$("birth").value.slice(0,4)>=1000?"生日請填 1900～2099 年":"";
+  if(!b)return;
+  const f=fixedCards(b);
+  const step=(c,rev)=>`<span class="${rev?"rev":""}">${c.value} ${NAMES[c.value]}${rev?"（逆）":""}</span>`;
+  $("path").innerHTML=[step(f.core),step(f.inner,true),step(f.outer,true),step(f.life)].join('<span class="arrow">→</span>');
+  $("fixed").innerHTML=
+    tile("日主・核心",f.core,"核心性格")+
+    (f.layer2?tile("日主・第二層",f.layer2,"雙重性格"):"")+
+    tile("內在考驗",f.inner,"兒時、家庭、成長環境",{rev:true,neg:f.inner.value===f.core.value})+
+    tile("外在考驗",f.outer,"人際關係、社會地位、階級",{rev:true})+
+    tile("人生課題",f.life,"人生最終方向、保護神、依託");
+  renderFortune(b);
+}
+function renderFortune(b){
+  const q=parse($("query").value),early=q&&key(q)<key(b);
+  $("fortune").hidden=!q||early;
+  $("qnote").textContent=early?"這天早於生日，請改日期。":"";
+  if(!q||early)return;
+  $("flow").innerHTML=trio(b,q);
+  $("compare").hidden=!compare;
+  if(compare){
+    $("ctitle").textContent=`對照日期　${fmt(compare)}`;
+    $("cflow").innerHTML=trio(b,compare);
+  }
+  // 按鈕以對照日期為準，還沒點過就從查詢日起算
+  const at=compare||q;
+  $("out-y").textContent=`${at.y}年`;
+  $("out-m").textContent=`${at.m}月`;
+  $("out-d").textContent=`${at.d}日`;
+  for(const btn of document.querySelectorAll(".step button")){
+    const t=shift(at,btn.dataset.unit,+btn.dataset.n,anchor);
+    btn.disabled=t.y>2099||key(t)<key(b);
+  }
+}
+// 某一天的流年、流月、流日
+function trio(b,q){
+  const w=flowCards(b,q),[from,to]=yearRange(b,w.year.year);
+  return tile(`${w.year.year} 流年`,w.year,`有效期間<br>${fmt(from)} 起<br>${fmt(to)} 止`,{range:true})+
+    w.months.map(x=>tile(`${q.m} 月流月${x.label?"・"+x.label:""}`,x,`${q.y} 年 ${q.m} 月`,{now:w.split&&x.active})).join("")+
+    tile(`${q.d} 日流日`,w.day,fmt(q));
+}
+let anchor=1,compare=null;
+// 換生日或查詢日：收起對照組
+const restart=()=>{compare=null;const q=parse($("query").value);if(q)anchor=q.d;render()};
+for(const btn of document.querySelectorAll(".step button"))btn.addEventListener("click",()=>{
+  const b=parse($("birth").value),q=parse($("query").value),unit=btn.dataset.unit;
+  if(!b||!q)return;
+  compare=shift(compare||q,unit,+btn.dataset.n,anchor);
+  if(unit==="d")anchor=compare.d;
+  renderFortune(b);
+});
+function setToday(){
+  const t=new Date(),p=n=>String(n).padStart(2,"0");
+  $("query").value=`${t.getFullYear()}-${p(t.getMonth()+1)}-${p(t.getDate())}`;
+  restart();
+}
+$("birth").addEventListener("input",restart);
+$("query").addEventListener("input",restart);
+$("today").addEventListener("click",setToday);
+// 頁尾連點 3 下：顯示／收起完整算式（兩下間隔超過 1.5 秒重新計數）
+let taps=0,lastTap=0;
+$("seal").addEventListener("click",()=>{
+  const now=Date.now();
+  taps=now-lastTap>1500?1:taps+1;lastTap=now;
+  if(taps===3){document.body.classList.toggle("full");taps=0}
+});
+render();
+</script>
+</body>
+</html>
